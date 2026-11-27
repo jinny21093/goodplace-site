@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Архив выручки и выплат</title>
+<style>
+:root{
+  --accent:#0e7c66; --accent-soft:#e6f2ef;
+  --bg:#f4f6f8; --card:#ffffff; --text:#1b2130; --muted:#67707f; --border:#e4e8ec;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--text); line-height:1.5;
+}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(12px,3vw,28px)}
+header{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:clamp(14px,3vw,22px);margin-bottom:clamp(12px,2vw,18px)}
+h1{font-size:clamp(1.4rem,5vw,2.1rem);margin:0 0 2px}
+h1 .mark{color:var(--accent)}
+.sub{margin:0;color:var(--muted);font-size:clamp(.85rem,2.5vw,.95rem)}
+.updated{margin:8px 0 0;font-size:.85rem;color:var(--accent);font-weight:600}
+h2{font-size:clamp(1.05rem,3.5vw,1.3rem);margin:clamp(18px,3vw,26px) 0 10px}
+.month-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.month-chips button{
+  font:inherit;font-size:.9rem;padding:7px 14px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--border);background:var(--card);color:var(--text);
+}
+.month-chips button.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.card .label{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.card .value{font-size:clamp(1.05rem,3.5vw,1.35rem);font-weight:700;margin-top:2px;white-space:nowrap}
+.card.accent{background:var(--accent-soft);border-color:var(--accent)}
+.card.accent .value{color:var(--accent)}
+.note{color:var(--muted);font-size:.85rem;margin:8px 2px 0}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--card);border:1px solid var(--border);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+.cash-t{min-width:560px}
+.sal-t{min-width:340px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+th{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;background:#fafbfc}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:none}
+tfoot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none}
+tr.zero td{opacity:.5}
+tr.total td{font-weight:700}
+.emp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.emp{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 14px;text-align:center}
+.emp .name{font-size:.82rem;color:var(--muted)}
+.emp .sum{font-weight:700;font-size:1.05rem}
+footer{margin-top:clamp(20px,4vw,32px);padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:.85rem}
+footer p{margin:2px 0}
+.err{color:#b3261e;font-weight:600}
+@media (max-width:640px){
+  th,td{padding:7px 9px}
+  table{font-size:.88rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1><span class="mark">Архив</span> выручки и выплат</h1>
+  <p class="sub">Поступления и выплаты сотрудникам по дням, с итогами за каждый месяц</p>
+  <p class="updated" id="updated"></p>
+</header>
+
+<div class="month-chips" id="monthChips" role="tablist" aria-label="Выбор месяца"></div>
+
+<section>
+  <div class="cards" id="summaryCards"></div>
+  <p class="note" id="monthNote"></p>
+</section>
+
+<section>
+  <h2>Поступления по дням</h2>
+  <div class="table-wrap">
+    <table class="cash-t" id="incomeTable">
+      <thead><tr>
+        <th>Дата</th><th class="num">По карте</th><th class="num">Перевод</th>
+        <th class="num">Наличка</th><th class="num">Итог</th>
+      </tr></thead>
+      <tbody></tbody>
+      <tfoot></tfoot>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Выплаты сотрудникам</h2>
+  <div class="emp-grid" id="empTotals"></div>
+  <div class="table-wrap">
+    <table class="sal-t" id="salaryTable">
+      <thead><tr>
+        <th>Дата</th><th>Сотрудник</th><th class="num">Сумма</th>
+      </tr></thead>
+      <tbody></tbody>
+      <tfoot></tfoot>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <p>Данные обновляются автоматически по мере поступления. История накапливается —
+     можно смотреть любой прошлый месяц.</p>
+  <p id="lastSync"></p>
+</footer>
+
+</div>
+
+<script id="archive-data" type="application/json">
+{
+ "generated_at": "2026-11-27T12:03:51+03:00",
+ "last_sync": {
+  "synced_at": "2026-11-27T12:03:51+03:00",
+  "changes": 0,
+  "note": "Касса: 30 строк; Гантер: 124 ячеек"
+ },
+ "months": [
+  {
+   "month": "2026-11",
+   "label": "Ноябрь 2026",
+   "income_rows": [
+    {
+     "date": "2026-11-01",
+     "card": 1020.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 1020.0
+    },
+    {
+     "date": "2026-11-02",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 8160.0,
+     "total": 8160.0
+    },
+    {
+     "date": "2026-11-03",
+     "card": 700.0,
+     "transfer": 0.0,
+     "cash": 2280.0,
+     "total": 2980.0
+    },
+    {
+     "date": "2026-11-04",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 180.0,
+     "total": 180.0
+    },
+    {
+     "date": "2026-11-05",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 6660.0,
+     "total": 6660.0
+    },
+    {
+     "date": "2026-11-06",
+     "card": 1032.0,
+     "transfer": 0.0,
+     "cash": 3250.0,
+     "total": 4282.0
+    },
+    {
+     "date": "2026-11-07",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 270.0,
+     "total": 270.0
+    },
+    {
+     "date": "2026-11-08",
+     "card": 0.0,
+     "transfer": 3600.0,
+     "cash": 2510.0,
+     "total": 6110.0
+    },
+    {
+     "date": "2026-11-09",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-10",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 14000.0,
+     "total": 14000.0
+    },
+    {
+     "date": "2026-11-11",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-12",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-13",
+     "card": 0.0,
+     "transfer": 1000.0,
+     "cash": 10300.0,
+     "total": 11300.0
+    },
+    {
+     "date": "2026-11-14",
+     "card": 2870.0,
+     "transfer": 0.0,
+     "cash": 7020.0,
+     "total": 9890.0
+    },
+    {
+     "date": "2026-11-15",
+     "card": 150.0,
+     "transfer": 270.0,
+     "cash": 6680.0,
+     "total": 7100.0
+    },
+    {
+     "date": "2026-11-16",
+     "card": 0.0,
+     "transfer": 3750.0,
+     "cash": 9200.0,
+     "total": 12950.0
+    },
+    {
+     "date": "2026-11-17",
+     "card": 540.0,
+     "transfer": 0.0,
+     "cash": 5222.0,
+     "total": 5762.0
+    },
+    {
+     "date": "2026-11-18",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 7500.0,
+     "total": 7500.0
+    },
+    {
+     "date": "2026-11-19",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-20",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 1293.0,
+     "total": 1293.0
+    },
+    {
+     "date": "2026-11-21",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-22",
+     "card": 720.0,
+     "transfer": 720.0,
+     "cash": 0.0,
+     "total": 1440.0
+    },
+    {
+     "date": "2026-11-23",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-24",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 10101.0,
+     "total": 10101.0
+    },
+    {
+     "date": "2026-11-25",
+     "card": 432.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 432.0
+    },
+    {
+     "date": "2026-11-26",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-27",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-28",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-29",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    },
+    {
+     "date": "2026-11-30",
+     "card": 0.0,
+     "transfer": 0.0,
+     "cash": 0.0,
+     "total": 0.0
+    }
+   ],
+   "income_totals": {
+    "card": 7464.0,
+    "transfer": 9340.0,
+    "cash": 94626.0,
+    "total": 111430.0
+   },
+   "salary_rows": [
+    {
+     "date": "2026-11-01",
+     "employee": "Сотрудник 1",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-03",
+     "employee": "Сотрудник 4",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-04",
+     "employee": "Сотрудник 2",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-06",
+     "employee": "Сотрудник 3",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-07",
+     "employee": "Сотрудник 3",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-08",
+     "employee": "Сотрудник 1",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-09",
+     "employee": "Сотрудник 3",
+     "amount": 500.0
+    },
+    {
+     "date": "2026-11-10",
+     "employee": "Сотрудник 2",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-11",
+     "employee": "Сотрудник 2",
+     "amount": 500.0
+    },
+    {
+     "date": "2026-11-12",
+     "employee": "Сотрудник 3",
+     "amount": 500.0
+    },
+    {
+     "date": "2026-11-15",
+     "employee": "Сотрудник 1",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-16",
+     "employee": "Сотрудник 1",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-17",
+     "employee": "Сотрудник 2",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-18",
+     "employee": "Сотрудник 4",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-19",
+     "employee": "Сотрудник 1",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-20",
+     "employee": "Сотрудник 4",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-21",
+     "employee": "Сотрудник 3",
+     "amount": 500.0
+    },
+    {
+     "date": "2026-11-22",
+     "employee": "Сотрудник 1",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-23",
+     "employee": "Сотрудник 4",
+     "amount": 500.0
+    },
+    {
+     "date": "2026-11-24",
+     "employee": "Сотрудник 2",
+     "amount": 900.0
+    },
+    {
+     "date": "2026-11-25",
+     "employee": "Сотрудник 3",
+     "amount": 900.0
+    }
+   ],
+   "salary_by_employee": {
+    "Сотрудник 1": 5400.0,
+    "Сотрудник 3": 4200.0,
+    "Сотрудник 2": 4100.0,
+    "Сотрудник 4": 3200.0
+   },
+   "salary_total": 16900.0
+  }
+ ]
+}
+</script>
+<script>
+(function(){
+"use strict";
+var DATA = null;
+try { DATA = JSON.parse(document.getElementById('archive-data').textContent.trim()); }
+catch(e){ DATA = null; }
+
+var nf0 = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 0});
+var nf2 = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+function money(v){
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  var r = Math.round(v * 100) / 100;
+  return (Number.isInteger(r) ? nf0.format(r) : nf2.format(r)) + ' ₽';
+}
+function esc(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function dshort(iso){ return iso ? iso.slice(8,10) + '.' + iso.slice(5,7) : ''; }
+function fmtStamp(iso){
+  if (!iso) return '';
+  return iso.slice(8,10) + '.' + iso.slice(5,7) + '.' + iso.slice(0,4) + ' ' + iso.slice(11,16);
+}
+
+function showEmpty(msg){
+  var main = document.querySelector('.wrap');
+  var err = document.createElement('p');
+  err.className = 'err';
+  err.textContent = msg;
+  main.insertBefore(err, document.getElementById('monthChips'));
+  ['summaryCards','monthNote','empTotals'].forEach(function(id){
+    var el = document.getElementById(id); if (el) el.innerHTML = '';
+  });
+  document.querySelectorAll('tbody, tfoot').forEach(function(el){ el.innerHTML = ''; });
+}
+
+function renderChips(months, selected){
+  var box = document.getElementById('monthChips');
+  box.innerHTML = '';
+  months.forEach(function(m){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.label;
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-selected', m.month === selected ? 'true' : 'false');
+    if (m.month === selected) b.className = 'active';
+    b.addEventListener('click', function(){
+      try { localStorage.setItem('gp-month-pub', m.month); } catch(e){}
+      render(m.month);
+    });
+    box.appendChild(b);
+  });
+}
+
+function renderCards(m){
+  var t = m.income_totals || {card:0, transfer:0, cash:0, total:0};
+  var cards = [
+    {label:'Поступления за месяц', value: money(t.total), accent:true},
+    {label:'По карте', value: money(t.card)},
+    {label:'Перевод', value: money(t.transfer)},
+    {label:'Наличка', value: money(t.cash)},
+    {label:'Выплаты сотрудникам', value: money(m.salary_total)}
+  ];
+  document.getElementById('summaryCards').innerHTML = cards.map(function(c){
+    return '<div class="card' + (c.accent ? ' accent' : '') + '">' +
+           '<div class="label">' + esc(c.label) + '</div>' +
+           '<div class="value">' + esc(c.value) + '</div></div>';
+  }).join('');
+
+  var withMoney = m.income_rows.filter(function(r){ return r.total > 0; });
+  var avg = withMoney.length ? t.total / withMoney.length : 0;
+  document.getElementById('monthNote').textContent =
+    'Дней с выручкой: ' + withMoney.length + ' из ' + m.income_rows.length +
+    ' · средняя выручка в день с выручкой: ' + money(avg);
+}
+
+function renderIncome(m){
+  var body = '', foot = '';
+  m.income_rows.forEach(function(r){
+    body += '<tr' + (r.total === 0 ? ' class="zero"' : '') + '>' +
+      '<td>' + dshort(r.date) + '</td>' +
+      '<td class="num">' + money(r.card) + '</td>' +
+      '<td class="num">' + money(r.transfer) + '</td>' +
+      '<td class="num">' + money(r.cash) + '</td>' +
+      '<td class="num">' + money(r.total) + '</td></tr>';
+  });
+  var t = m.income_totals;
+  if (t){
+    foot += '<tr>' +
+      '<td>Итого</td>' +
+      '<td class="num">' + money(t.card) + '</td>' +
+      '<td class="num">' + money(t.transfer) + '</td>' +
+      '<td class="num">' + money(t.cash) + '</td>' +
+      '<td class="num">' + money(t.total) + '</td></tr>';
+  }
+  var tb = document.querySelector('#incomeTable tbody');
+  var tf = document.querySelector('#incomeTable tfoot');
+  tb.innerHTML = body || '<tr><td colspan="5">Нет данных</td></tr>';
+  tf.innerHTML = foot;
+}
+
+function renderSalary(m){
+  var emps = document.getElementById('empTotals');
+  var keys = Object.keys(m.salary_by_employee || {});
+  emps.innerHTML = keys.length ? keys.map(function(name){
+    return '<div class="emp"><div class="name">' + esc(name) + '</div>' +
+           '<div class="sum">' + money(m.salary_by_employee[name]) + '</div></div>';
+  }).join('') : '';
+
+  var body = '';
+  m.salary_rows.forEach(function(r){
+    body += '<tr>' +
+      '<td>' + dshort(r.date) + '</td>' +
+      '<td>' + esc(r.employee) + '</td>' +
+      '<td class="num">' + money(r.amount) + '</td></tr>';
+  });
+  var tb = document.querySelector('#salaryTable tbody');
+  var tf = document.querySelector('#salaryTable tfoot');
+  tb.innerHTML = body || '<tr><td colspan="3">Выплат не было</td></tr>';
+  tf.innerHTML = body ? '<tr><td>Итого</td><td></td><td class="num">' + money(m.salary_total) + '</td></tr>' : '';
+}
+
+function render(selected){
+  if (!DATA || !DATA.months || !DATA.months.length){ showEmpty('Данных пока нет.'); return; }
+  var months = DATA.months;
+  if (!months.some(function(m){ return m.month === selected; })){
+    try { selected = localStorage.getItem('gp-month-pub'); } catch(e){ selected = null; }
+  }
+  if (!months.some(function(m){ return m.month === selected; })){
+    selected = months[months.length - 1].month;
+  }
+  var m = months.filter(function(x){ return x.month === selected; })[0];
+
+  renderChips(months, selected);
+  renderCards(m);
+  renderIncome(m);
+  renderSalary(m);
+
+  document.getElementById('updated').textContent =
+    'Данные сформированы: ' + fmtStamp(DATA.generated_at) + ' (МСК)';
+  var ls = DATA.last_sync;
+  document.getElementById('lastSync').textContent = ls
+    ? 'Последнее обновление данных: ' + fmtStamp(ls.synced_at) + ' (МСК)'
+    : '';
+}
+
+try { render(localStorage.getItem('gp-month-pub')); } catch(e){ render(null); }
+})();
+</script>
+</body>
+</html>
